@@ -12653,8 +12653,14 @@ bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocP
             UpdateSaveSettingsCmds();
         }
 
-        // set historic caret/selection  pos (suppressed for .LOG files - datetime placement wins)
-        if (!IsFileVarLogFile() && !FileWatching.MonitoringLog && (s_flagChangeNotify != FWM_AUTORELOAD)) {
+        // Initial lifelog opens prefer the end over the saved MRU selection.
+        bool const bOpenLifelog = !bReloadFile && EditIsLifelog();
+        if (bOpenLifelog) {
+            Sci_SetCaretScrollDocEnd();
+        }
+
+        // set historic caret/selection pos (.LOG and lifelog placement wins)
+        if (!bOpenLifelog && !IsFileVarLogFile() && !FileWatching.MonitoringLog && (s_flagChangeNotify != FWM_AUTORELOAD)) {
             if ((iCaretPos >= 0) && (iAnchorPos >= 0)) {
                 Sci_SetStreamSelection(iAnchorPos, iCaretPos, true);
                 Sci_ScrollSelectionToView();

@@ -1791,6 +1791,12 @@ void Style_SetLexer(HWND hwnd, PEDITLEXER pLexNew)
     }
 
     // --------------------------------------------------------------
+    SciCall_IndicSetStyle(INDIC_NP3_MARKDOWN_TIME, INDIC_ROUNDBOX);
+    SciCall_IndicSetFore(INDIC_NP3_MARKDOWN_TIME, RGB(0xFF, 0xA5, 0x00));
+    SciCall_IndicSetUnder(INDIC_NP3_MARKDOWN_TIME, true);
+    SciCall_IndicSetAlpha(INDIC_NP3_MARKDOWN_TIME, 60);
+    SciCall_IndicSetOutlineAlpha(INDIC_NP3_MARKDOWN_TIME, 100);
+
     // COLOR definitions (INDIC_NP3_COLOR_DEF) are not configurable
     // --------------------------------------------------------------
 

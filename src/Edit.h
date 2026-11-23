@@ -113,6 +113,7 @@ void EditClearAllBookMarks(HWND hwnd);
 void EditToggleView(HWND hwnd);
 void EditSelectWordAtPos(const DocPos iPos, const bool bForceWord);
 void EditUpdateVisibleIndicators();
+bool EditIsLifelog();
 void EditUpdateIndicators(DocPos startPos, DocPos endPos, bool bClearOnly);
 void EditReducedWordSeparatorSet(HWND hwnd, bool);
 bool EditAutoCompleteWord(HWND hwnd, bool autoInsert);

@@ -435,6 +435,7 @@ typedef enum INDIC_ID {
     INDIC_NP3_COLOR_DEF_T,
     INDIC_NP3_MULTI_EDIT,
     INDIC_NP3_UNICODE_POINT,
+    INDIC_NP3_MARKDOWN_TIME,
     // counter is last
     INDIC_NP3_ID_CNT
 

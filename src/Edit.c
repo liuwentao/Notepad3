@@ -6481,8 +6481,104 @@ bool EditAutoCompleteWord(HWND hwnd, bool autoInsert)
 
 //=============================================================================
 //
-//  EditUpdateVisibleIndicators()
+//  Markdown front matter and list timestamps
 //
+static bool _IsLifelogTypeLine(const char* text, size_t length)
+{
+    // Only a top-level YAML scalar; nested keys and body text do not opt in.
+    if (length < 6 || memcmp(text, "type:", 5) != 0 || (text[5] != ' ' && text[5] != '\t')) {
+        return false;
+    }
+    size_t pos = 5;
+    while (pos < length && (text[pos] == ' ' || text[pos] == '\t')) {
+        ++pos;
+    }
+    char const quote = (pos < length && (text[pos] == '\'' || text[pos] == '"')) ? text[pos++] : '\0';
+    if (length - pos < 7 || memcmp(text + pos, "lifelog", 7) != 0) {
+        return false;
+    }
+    pos += 7;
+    if (quote) {
+        if (pos >= length || text[pos++] != quote) {
+            return false;
+        }
+    }
+    if (pos == length) {
+        return true;
+    }
+    if (text[pos] != ' ' && text[pos] != '\t') {
+        return false;
+    }
+    while (pos < length && (text[pos] == ' ' || text[pos] == '\t')) {
+        ++pos;
+    }
+    return pos == length || text[pos] == '#';
+}
+
+static bool _IsMarkdownFrontMatterFence(const char* text, size_t length, const char* fence)
+{
+    while (length > 0 && (text[length - 1] == ' ' || text[length - 1] == '\t')) {
+        --length;
+    }
+    return length == 3 && memcmp(text, fence, 3) == 0;
+}
+
+bool EditIsLifelog()
+{
+    if (SciCall_GetLexer() != SCLEX_MARKDOWN) {
+        return false;
+    }
+    bool lifelog = false;
+    DocLn const lines = SciCall_GetLineCount();
+    for (DocLn line = 0; line < lines; ++line) {
+        DocPos const start = SciCall_PositionFromLine(line);
+        size_t const length = (size_t)(SciCall_GetLineEndPosition(line) - start);
+        const char* const text = SciCall_GetRangePointer(start, (DocPos)length);
+        bool const fence = _IsMarkdownFrontMatterFence(text, length, "---");
+        if (line == 0) {
+            if (!fence) {
+                return false;
+            }
+        } else if (fence || _IsMarkdownFrontMatterFence(text, length, "...")) {
+            return lifelog;
+        } else if (_IsLifelogTypeLine(text, length)) {
+            lifelog = true;
+        }
+    }
+    return false; // An unclosed header is not front matter.
+}
+
+static DocPos _MarkdownTimeOffset(const char* text, size_t length)
+{
+    size_t pos = 0;
+    while (pos < length && (text[pos] == ' ' || text[pos] == '\t')) {
+        ++pos;
+    }
+    if (pos >= length || (text[pos] != '-' && text[pos] != '+' && text[pos] != '*')) {
+        return -1;
+    }
+    ++pos;
+    if (pos >= length || (text[pos] != ' ' && text[pos] != '\t')) {
+        return -1;
+    }
+    while (pos < length && (text[pos] == ' ' || text[pos] == '\t')) {
+        ++pos;
+    }
+    if (length - pos < 5) {
+        return -1;
+    }
+    const char* const time = text + pos;
+    if (time[0] < '0' || time[0] > '2' || time[1] < '0' || time[1] > '9' ||
+        (time[0] == '2' && time[1] > '3') || time[2] != ':' ||
+        time[3] < '0' || time[3] > '5' || time[4] < '0' || time[4] > '9') {
+        return -1;
+    }
+    if (length > pos + 5 && time[5] != ' ' && time[5] != '\t') {
+        return -1;
+    }
+    return (DocPos)pos;
+}
+
 void EditUpdateVisibleIndicators()
 {
     DocLn const iStartLine = SciCall_DocLineFromVisible(SciCall_GetFirstVisibleLine());
@@ -6575,6 +6671,46 @@ static void _UpdateIndicators(const int indicator, const int indicator2nd,
     } while (start < end);
 }
 
+static void _UpdateMarkdownTimes(DocPos startPos, DocPos endPos, bool clearOnly)
+{
+    if (endPos < 0) {
+        endPos = SciCall_GetTextLength();
+    }
+    if (startPos < 0) {
+        DocLn const line = Sci_GetCurrentLineNumber();
+        startPos = SciCall_PositionFromLine(line);
+        endPos = SciCall_GetLineEndPosition(line);
+    }
+    if (endPos < startPos) {
+        swapos(&startPos, &endPos);
+    }
+    _ClearIndicatorInRange(INDIC_NP3_MARKDOWN_TIME, -1, startPos, endPos);
+    if (clearOnly || SciCall_GetLexer() != SCLEX_MARKDOWN || startPos == endPos) {
+        return;
+    }
+
+    // Ensure code blocks and front matter have current lexer styles before
+    // deciding whether a list-looking line is really Markdown prose.
+    SciCall_Colourise(startPos, endPos);
+    DocLn const lastLine = SciCall_LineFromPosition(endPos);
+    for (DocLn line = SciCall_LineFromPosition(startPos); line <= lastLine; ++line) {
+        DocPos const start = SciCall_PositionFromLine(line);
+        DocPos const length = SciCall_GetLineEndPosition(line) - start;
+        const char* const text = SciCall_GetRangePointer(start, length);
+        DocPos const offset = _MarkdownTimeOffset(text, (size_t)length);
+        if (offset < 0 || start + offset < startPos || start + offset + 5 > endPos) {
+            continue;
+        }
+        int const style = SciCall_GetStyleIndexAt(start + offset);
+        if (style == SCE_MARKDOWN_CODE || style == SCE_MARKDOWN_CODE2 || style == SCE_MARKDOWN_CODEBK ||
+            style == SCE_MARKDOWN_FRONT || style == SCE_MARKDOWN_FRONT_KEY || style == SCE_MARKDOWN_FRONT_MARK) {
+            continue;
+        }
+        SciCall_SetIndicatorCurrent(INDIC_NP3_MARKDOWN_TIME);
+        SciCall_IndicatorFillRange(start + offset, 5);
+    }
+}
+
 //=============================================================================
 //
 //  EditUpdateIndicators()
@@ -6583,6 +6719,7 @@ static void _UpdateIndicators(const int indicator, const int indicator2nd,
 //
 void EditUpdateIndicators(DocPos startPos, DocPos endPos, bool bClearOnly)
 {
+    _UpdateMarkdownTimes(startPos, endPos, bClearOnly);
     if (bClearOnly) {
         _ClearIndicatorInRange(INDIC_NP3_HYPERLINK, INDIC_NP3_HYPERLINK_U, startPos, endPos);
         _ClearIndicatorInRange(INDIC_NP3_COLOR_DEF, INDIC_NP3_COLOR_DEF_T, startPos, endPos);
