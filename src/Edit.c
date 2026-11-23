@@ -43,6 +43,7 @@
 #include "DarkMode/DarkMode.h"
 
 #include "SciCall.h"
+#include "lexers_x/SciXLexer.h"
 
 #include "Edit.h"
 

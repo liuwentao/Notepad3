@@ -17,6 +17,9 @@ import tempfile
 def main():
     root = Path(__file__).resolve().parent.parent
     source = (root / "src/Edit.c").read_text(encoding="utf-8")
+    lexer_include = re.search(r'^#include ["<](?:lexers_x/)?SciX?Lexer\.h[">]', source, re.M)
+    if not lexer_include:
+        raise RuntimeError("Edit.c is missing its lexer definitions include")
     names = (
         "_IsLifelogTypeLine", "_IsMarkdownFrontMatterFence", "EditIsLifelog",
         "_MarkdownTimeOffset", "_ClearIndicatorInRange", "_UpdateMarkdownTimes",
@@ -34,15 +37,18 @@ def main():
         raise RuntimeError("C++ compiler not found; set CXX or use a Visual Studio developer shell")
     with tempfile.TemporaryDirectory(prefix="np3-markdown-") as temporary:
         temp = Path(temporary)
+        (temp / "MarkdownLexerIncludes.inc").write_text(lexer_include.group(), encoding="utf-8")
         (temp / "MarkdownLifelog.inc").write_text("\n\n".join(functions), encoding="utf-8")
         executable = temp / ("TestMarkdownLifelog.exe" if os.name == "nt" else "TestMarkdownLifelog")
         test = root / "test/TestMarkdownLifelog.cpp"
         if Path(compiler).stem.lower() == "cl":
             command = [compiler, "/nologo", "/EHsc", "/std:c++17", "/utf-8", "/W4", "/WX",
-                       f"/I{temp}", str(test), f"/Fe:{executable}"]
+                       f"/I{temp}", f"/I{root / 'lexilla'}", f"/I{root / 'lexilla/include'}",
+                       str(test), f"/Fe:{executable}"]
         else:
             command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                       f"-I{temp}", str(test), "-o", str(executable)]
+                       f"-I{temp}", f"-I{root / 'lexilla'}", f"-I{root / 'lexilla/include'}",
+                       str(test), "-o", str(executable)]
         subprocess.run(command, cwd=temp, check=True)
         arguments = [str(executable)]
         if len(sys.argv) > 1:

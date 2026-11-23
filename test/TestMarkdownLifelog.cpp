@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "../lexilla/include/SciLexer.h"
+#include "MarkdownLexerIncludes.inc"
 
 using DocPos = ptrdiff_t;
 using DocLn = ptrdiff_t;
