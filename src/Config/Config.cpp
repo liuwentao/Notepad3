@@ -2540,7 +2540,7 @@ bool SaveAllSettings(bool bForceSaveSettings)
                 MRU_Empty(Globals.pFileMRU, false, true);
                 MRU_Save(Globals.pFileMRU);
             } else {
-                //int const cnt = MRU_Count(Globals.pFileMRU);
+                FileSaveSessionState();
                 MRU_MergeSave(Globals.pFileMRU, true, Flags.RelativeFileMRU, Flags.PortableMyDocs);
             }
 

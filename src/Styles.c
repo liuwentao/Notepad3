@@ -2645,13 +2645,12 @@ void Style_SetMargin(HWND hwnd, LPCWSTR lpszStyle) /// iStyle == STYLE_LINENUMBE
     }
     strokeWidth = max_i(FW_THIN, strokeWidth >> 2); // 1/4
 
-    // standard bookmark
-    SciCall_MarkerDefine(MARKER_NP3_BOOKMARK, SC_MARK_VERTICALBOOKMARK); // SC_MARK_BOOKMARK/SC_MARK_SHORTARROW
-    SciCall_MarkerSetAlpha(MARKER_NP3_BOOKMARK, bookmarkAlpha);  
-    SciCall_MarkerSetForeTranslucent(MARKER_NP3_BOOKMARK, AxRGB(bookmarkAlpha, clrLineNumFore)); //~clrBookMarkFore
-    //~SciCall_MarkerSetBack(MARKER_NP3_BOOKMARK, Style_RgbAlpha(clrBookMarkFore, clrMarginBack, bookmarkAlpha));
-    SciCall_MarkerSetBackTranslucent(MARKER_NP3_BOOKMARK, AxRGB(bookmarkAlpha, clrBookMarkFore));
-    SciCall_MarkerSetStrokeWidth(MARKER_NP3_BOOKMARK, strokeWidth);
+    // Notepad++-style circular bookmark, with an opaque outline and lighter fill.
+    SciCall_MarkerDefine(MARKER_NP3_BOOKMARK, SC_MARK_CIRCLE);
+    SciCall_MarkerSetAlpha(MARKER_NP3_BOOKMARK, bookmarkAlpha);
+    SciCall_MarkerSetForeTranslucent(MARKER_NP3_BOOKMARK, RGB2RGBAREF(clrBookMarkFore));
+    SciCall_MarkerSetBackTranslucent(MARKER_NP3_BOOKMARK, RGB2RGBAREF(Style_RgbAlpha(clrBookMarkFore, RGB(255, 255, 255), 160)));
+    SciCall_MarkerSetStrokeWidth(MARKER_NP3_BOOKMARK, 100);
 
     // occurrence bookmarker
     bool const visible = Settings.MarkOccurrencesBookmark;

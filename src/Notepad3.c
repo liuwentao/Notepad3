@@ -12423,6 +12423,11 @@ bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocP
         }
     }
 
+    WCHAR wchReloadBookmarks[MRU_BMRK_SIZE] = { L'\0' };
+    if (bReloadFile) {
+        EditGetBookmarkList(Globals.hwndEdit, wchReloadBookmarks, COUNTOF(wchReloadBookmarks));
+    }
+
     EditBookmarkResetNavigation();
 
     if (!bReloadFile) {
@@ -12611,7 +12616,7 @@ bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocP
         int     idx = 0;
         DocPos  iCaretPos = -1;
         DocPos  iAnchorPos = -1;
-        LPCWSTR pszBookMarks = L"";
+        LPCWSTR pszBookMarks = bReloadFile ? wchReloadBookmarks : L"";
         if (!bReloadFile && MRU_FindPath(Globals.pFileMRU, Paths.CurrentFile, &idx)) {
             iCaretPos = Globals.pFileMRU->iCaretPos[idx];
             iAnchorPos = Globals.pFileMRU->iSelAnchPos[idx];
@@ -12909,8 +12914,12 @@ bool DoElevatedRelaunch(EditFileIOStatus* pFioStatus, bool bAutoSaveOnRelaunch)
 
 //=============================================================================
 
-static void _MRU_UpdateSession()
+void FileSaveSessionState(void)
 {
+    if (!IsWindow(Globals.hwndEdit)) {
+        return;
+    }
+
     int idx = 0;
     if (MRU_FindPath(Globals.pFileMRU, Paths.CurrentFile, &idx)) {
         bool const bSkipCaretMRU = !Settings.PreserveCaretPos || IsFileVarLogFile();
@@ -12974,7 +12983,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
     bool const bSaveNeeded = (IsSaveNeeded() || IsFileChangedFlagSet() || (Settings.FixTrailingBlanks && EditHasTrailingBlanks())) && !bIsEmptyNewFile;
 
     if (!(fSaveFlags & FSF_SaveAs) && !(fSaveFlags & FSF_SaveAlways) && !bSaveNeeded) {
-        _MRU_UpdateSession();
+        FileSaveSessionState();
         AutoSaveStop();
         ResetFileObservationData(true);
         return true;
@@ -13008,7 +13017,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
         case IDCANCEL:
             return false;
         case IDNO:
-            _MRU_UpdateSession();
+            FileSaveSessionState();
             AutoSaveStop();
             return true;
         default:
@@ -13102,7 +13111,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
             InstallFileWatching(true);
         }
         else {
-            _MRU_UpdateSession();
+            FileSaveSessionState();
         }
 
         // if current file is settings/config file: ask to start
@@ -13153,7 +13162,7 @@ bool FileSave(FileSaveFlags fSaveFlags)
                             AddFilePathToRecentDocs(Paths.CurrentFile);
                             InstallFileWatching(true);
                         } else {
-                            _MRU_UpdateSession();
+                            FileSaveSessionState();
                         }
                     } else {
                         InfoBoxLng(MB_ICONERROR, NULL, IDS_MUI_ERR_SAVEFILE, Path_Get(Paths.CurrentFile));

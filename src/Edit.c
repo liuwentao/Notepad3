@@ -286,7 +286,10 @@ static void _PrepareDocBuffer(HWND hwnd)
 {
     SciCall_Cancel();
     UpdateDocumentReadOnlyState();
-    EditClearAllBookMarks(hwnd);
+    // Clear every bookmark before restoring the incoming document's saved markers.
+    for (int marker = MARKER_NP3_1; marker <= MARKER_NP3_BOOKMARK; ++marker) {
+        SciCall_MarkerDeleteAll(marker);
+    }
     EditClearAllOccurrenceMarkers(hwnd);
     SciCall_SetScrollWidth(1);
     SciCall_SetXOffset(0);
@@ -7987,12 +7990,18 @@ void  EditGetBookmarkList(HWND hwnd, LPWSTR pszBookMarks, int cchLength)
     WCHAR tchLine[32];
     StringCchCopyW(pszBookMarks, cchLength, L"");
     int const bitmask = BOOKMARK_BITMASK();
+    size_t cchUsed = 0;
     DocLn iLine = 0;
     do {
         iLine = SciCall_MarkerNext(iLine, bitmask);
         if (iLine >= 0) {
             StringCchPrintfW(tchLine, COUNTOF(tchLine), DOCPOSFMTW L";", iLine);
+            size_t const cchLine = StringCchLen(tchLine, COUNTOF(tchLine));
+            if (cchUsed + cchLine >= (size_t)cchLength) {
+                break; // Never persist a truncated line number as a different bookmark.
+            }
             StringCchCatW(pszBookMarks, cchLength, tchLine);
+            cchUsed += cchLine;
             ++iLine;
         }
     } while (iLine >= 0);
@@ -8024,7 +8033,7 @@ void  EditSetBookmarkList(HWND hwnd, LPCWSTR pszBookMarks)
         StringCchCopyNW(lnNum, COUNTOF(lnNum), p1, min_s((size_t)(p2 - p1), 16));
         DocLn iLine = 0;
         if (swscanf_s(lnNum, DOCPOSFMTW, &iLine) == 1) {
-            if (iLine <= iLineMax) {
+            if ((iLine >= 0) && (iLine <= iLineMax)) {
                 SciCall_MarkerAdd(iLine, MARKER_NP3_BOOKMARK);
             }
         }

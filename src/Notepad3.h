@@ -133,6 +133,7 @@ bool ConsistentIndentationCheck(EditFileIOStatus* status);
 
 bool FileLoad(const HPATHL hfile_pth, const FileLoadFlags fLoadFlags, const DocPos curPos, const DocLn visLn);
 bool FileSave(FileSaveFlags fSaveFlags);
+void FileSaveSessionState(void);
 bool FileRevert(const HPATHL hfile_pth, bool bIgnoreCmdLnEnc);
 bool FileIO(bool fLoad, const HPATHL hfile_pth, EditFileIOStatus* status,
             FileLoadFlags fLoadFlags, FileSaveFlags fSaveFlags, bool bSetSavePoint);
