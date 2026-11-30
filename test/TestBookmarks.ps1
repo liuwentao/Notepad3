@@ -8,7 +8,8 @@ try {
         @('src\Edit.c', '_PrepareDocBuffer'),
         @('src\Edit.c', 'EditGetBookmarkList'),
         @('src\Edit.c', 'EditSetBookmarkList'),
-        @('src\Notepad3.c', 'FileSaveSessionState')
+        @('src\Notepad3.c', 'FileSaveSessionState'),
+        @('src\Config\Config.cpp', '_EnsureBookmarkHistoryIni')
     )) {
         $source = [IO.File]::ReadAllText((Join-Path $root $entry[0]))
         $name = $entry[1]
@@ -27,7 +28,7 @@ try {
     $test = Join-Path $PSScriptRoot 'TestBookmarks.cpp'
     & $env:ComSpec /d /c "call `"$vcvars`" >nul && cd /d `"$temp`" && cl /nologo /EHsc /std:c++20 /W4 /WX /DUNICODE /D_UNICODE /DNOMINMAX /I`"$temp`" `"$test`" /Fe:TestBookmarks.exe /link user32.lib shlwapi.lib"
     if ($LASTEXITCODE -ne 0) { throw 'Bookmark test build failed' }
-    & (Join-Path $temp 'TestBookmarks.exe')
+    & (Join-Path $temp 'TestBookmarks.exe') (Join-Path $temp 'Notepad3.ini')
     if ($LASTEXITCODE -ne 0) { throw 'Bookmark tests failed' }
 } finally {
     Get-ChildItem $temp -File | Remove-Item

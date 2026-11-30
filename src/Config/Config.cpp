@@ -2497,6 +2497,38 @@ bool SaveWindowPositionSettings(bool bClearSettings)
 
 // =============================================================================
 //
+//  _EnsureBookmarkHistoryIni()
+//
+static void _EnsureBookmarkHistoryIni()
+{
+    if (Path_IsNotEmpty(Paths.IniFile) || Path_IsEmpty(Paths.IniFileDefault) || !Globals.pFileMRU) {
+        return; // An empty fallback also covers the explicit /f0 option.
+    }
+    if (Path_StrgComparePath(Paths.CurrentFile, Paths.IniFileDefault, Paths.WorkingDirectory, true) == 0) {
+        return;
+    }
+
+    LPMRULIST const pmru = Globals.pFileMRU;
+    for (int i = 0; i < pmru->iSize; ++i) {
+        if (pmru->pszItems[i] && StrIsNotEmpty(pmru->pszBookMarks[i])) {
+            // A standalone executable may have no INI yet. Keep any file an instance created meanwhile.
+            HANDLE const hFile = Path_CreateFile(Paths.IniFileDefault, GENERIC_READ | GENERIC_WRITE,
+                                                 FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                                 OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (IS_VALID_HANDLE(hFile)) {
+                LARGE_INTEGER size = {};
+                Globals.bIniFileFromScratch = GetFileSizeEx(hFile, &size) && (size.QuadPart == 0);
+                CloseHandle(hFile);
+                Path_Swap(Paths.IniFile, Paths.IniFileDefault);
+                InitIniFileSaveMutex();
+            }
+            return;
+        }
+    }
+}
+
+//=============================================================================
+//
 //  SaveAllSettings()
 //
 bool SaveAllSettings(bool bForceSaveSettings)
@@ -2506,6 +2538,11 @@ bool SaveAllSettings(bool bForceSaveSettings)
     } // already saved before relaunch
     if (Flags.bSettingsFileSoftLocked) {
         return false;
+    }
+
+    if (Settings.SaveRecentFiles) {
+        FileSaveSessionState();
+        _EnsureBookmarkHistoryIni();
     }
 
     // Cross-instance serialization: acquire mutex so only one instance
@@ -2540,7 +2577,6 @@ bool SaveAllSettings(bool bForceSaveSettings)
                 MRU_Empty(Globals.pFileMRU, false, true);
                 MRU_Save(Globals.pFileMRU);
             } else {
-                FileSaveSessionState();
                 MRU_MergeSave(Globals.pFileMRU, true, Flags.RelativeFileMRU, Flags.PortableMyDocs);
             }
 

@@ -19,21 +19,30 @@ using DocLn = DocPos;
 #define BOOKMARK_BITMASK() (1 << MARKER_NP3_BOOKMARK)
 #define OCCURRENCE_MARKER_BITMASK() (BOOKMARK_BITMASK() - 1)
 #define SC_WRAP_NONE 0
+#define IS_VALID_HANDLE(handle) ((handle) && (handle) != INVALID_HANDLE_VALUE)
+#define StrIsNotEmpty(text) ((text) && *(text))
 
 static struct {
+    int iSize = 1;
+    LPCWSTR pszItems[1] = { L"bookmarks.txt" };
     int iEncoding[1] = {};
     DocPos iCaretPos[1] = {};
     DocPos iSelAnchPos[1] = {};
     bool bDirty[1] = {};
     LPWSTR pszBookMarks[1] = {};
 } fileMRU;
+using LPMRULIST = decltype(fileMRU)*;
 static struct {
     HWND hwndEdit;
-    decltype(fileMRU)* pFileMRU = &fileMRU;
+    LPMRULIST pFileMRU = &fileMRU;
     int fvCurFile;
+    bool bIniFileFromScratch;
 } Globals;
 static struct {
     LPCWSTR CurrentFile = L"bookmarks.txt";
+    LPCWSTR IniFile = L"";
+    LPCWSTR IniFileDefault = L"";
+    LPCWSTR WorkingDirectory = L"";
 } Paths;
 static struct {
     bool PreserveCaretPos = true;
@@ -85,17 +94,56 @@ static DocPos SciCall_GetAnchor() { return 10; }
 static bool Sci_IsMultiOrRectangleSelection() { return multiSelection; }
 static bool IsFileVarLogFile() { return logFile; }
 static int Encoding_GetCurrent() { return 8; }
-static bool MRU_FindPath(decltype(fileMRU)*, LPCWSTR path, int* index)
+static bool MRU_FindPath(LPMRULIST, LPCWSTR path, int* index)
 {
     *index = 0;
     return path && wcscmp(path, L"bookmarks.txt") == 0;
 }
+static bool Path_IsEmpty(LPCWSTR path) { return !*path; }
+static bool Path_IsNotEmpty(LPCWSTR path) { return !Path_IsEmpty(path); }
+static int Path_StrgComparePath(LPCWSTR a, LPCWSTR b, LPCWSTR, bool) { return _wcsicmp(a, b); }
+static void Path_Swap(LPCWSTR& a, LPCWSTR& b) { std::swap(a, b); }
+static HANDLE Path_CreateFile(LPCWSTR path, DWORD access, DWORD share, LPSECURITY_ATTRIBUTES security,
+                              DWORD creation, DWORD flags, HANDLE templateFile)
+{
+    return CreateFileW(path, access, share, security, creation, flags, templateFile);
+}
+static void InitIniFileSaveMutex() {}
 
-// Extracted production functions; only editor state and MRU lookup are stubbed.
+// Extracted production functions using real temporary files and stubbed editor state and paths.
 #include "Bookmarks.inc"
 
-int main()
+static void CheckBookmarkHistoryIni(LPCWSTR iniPath)
 {
+    Globals.bIniFileFromScratch = false;
+    _EnsureBookmarkHistoryIni(); // /f0 has no fallback path.
+    assert(Path_IsEmpty(Paths.IniFile));
+
+    Paths.IniFileDefault = iniPath;
+    Paths.CurrentFile = iniPath;
+    _EnsureBookmarkHistoryIni(); // Don't turn the document being edited into a settings file.
+    assert(GetFileAttributesW(iniPath) == INVALID_FILE_ATTRIBUTES);
+
+    Paths.CurrentFile = L"bookmarks.txt";
+    _EnsureBookmarkHistoryIni();
+    assert(wcscmp(Paths.IniFile, iniPath) == 0 && Path_IsEmpty(Paths.IniFileDefault));
+    assert(Globals.bIniFileFromScratch);
+
+    // Simulate another instance writing settings before this instance persists bookmarks.
+    HANDLE const file = CreateFileW(iniPath, GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    assert(IS_VALID_HANDLE(file));
+    DWORD written = 0;
+    assert(WriteFile(file, "test", 4, &written, nullptr) && written == 4);
+    CloseHandle(file);
+    Paths.IniFile = L"";
+    Paths.IniFileDefault = iniPath;
+    _EnsureBookmarkHistoryIni();
+    assert(wcscmp(Paths.IniFile, iniPath) == 0 && !Globals.bIniFileFromScratch);
+}
+
+int wmain(int argc, wchar_t** argv)
+{
+    assert(argc == 2);
     Globals.hwndEdit = GetDesktopWindow();
     WCHAR saved[MRU_BMRK_SIZE] = {};
     markers = {{0, BOOKMARK_BITMASK()}, {12, BOOKMARK_BITMASK()}, {999, BOOKMARK_BITMASK()},
@@ -129,6 +177,7 @@ int main()
     FileSaveSessionState();
     assert(fileMRU.bDirty[0] && wcscmp(fileMRU.pszBookMarks[0], L"0;12") == 0);
     assert(fileMRU.iCaretPos[0] == 20 && fileMRU.iSelAnchPos[0] == 10);
+    CheckBookmarkHistoryIni(argv[1]);
     Settings.PreserveCaretPos = false;
     FileSaveSessionState();
     assert(fileMRU.iCaretPos[0] == -1 && fileMRU.iSelAnchPos[0] == -1);
@@ -155,5 +204,5 @@ int main()
     FileSaveSessionState();
     assert(!fileMRU.bDirty[0]);
     LocalFree(fileMRU.pszBookMarks[0]);
-    puts("Bookmark serialization, restoration, and session snapshot checks passed.");
+    puts("Bookmark serialization, restoration, session snapshot, and INI setup checks passed.");
 }
