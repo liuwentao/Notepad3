@@ -16,6 +16,9 @@ on:
       - 'test/test_files/encoding/UTF-16/*.txt'
       - 'test/TestOpenDialogDirectory.*'
       - 'test/TestCreateDirectory.*'
+      - 'src/FolderSearch.cpp'
+      - 'src/FolderSearch.h'
+      - 'test/TestFolderSearch.*'
       - '.github/workflows/native-tests.yml'
   pull_request:
     branches: [master]
@@ -32,6 +35,9 @@ on:
       - 'test/test_files/encoding/UTF-16/*.txt'
       - 'test/TestOpenDialogDirectory.*'
       - 'test/TestCreateDirectory.*'
+      - 'src/FolderSearch.cpp'
+      - 'src/FolderSearch.h'
+      - 'test/TestFolderSearch.*'
       - '.github/workflows/native-tests.yml'
   workflow_dispatch:
 
@@ -57,3 +63,7 @@ jobs:
       - name: Create-directory regression
         shell: pwsh
         run: pwsh -NoProfile -File test\TestCreateDirectory.ps1
+
+      - name: Folder-search regression
+        shell: pwsh
+        run: pwsh -NoProfile -File test\TestFolderSearch.ps1
