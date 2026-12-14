@@ -220,6 +220,18 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 // Reference: https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
 // --------------------------------------------------------------------------------------------------------------------
 
+IDD_FOLDER_SEARCH DIALOGEX 0, 0, 380, 238
+STYLE DS_SETFONT | DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Alt+Shift+P"
+FONT 9, "Segoe UI"
+BEGIN
+    EDITTEXT        IDC_FOLDER_QUERY,7,7,366,15,ES_AUTOHSCROLL
+    LISTBOX         IDC_FOLDER_RESULTS,7,27,366,183,LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP
+    LTEXT           "",IDC_FOLDER_COUNT,7,219,246,12,SS_NOPREFIX
+    DEFPUSHBUTTON   "OK",IDOK,267,217,50,14,WS_DISABLED
+    PUSHBUTTON      "Esc",IDCANCEL,323,217,50,14
+END
+
 IDR_MAINWND ACCELERATORS
 BEGIN
     "0",            IDM_VIEW_RESETZOOM,               VIRTKEY, CONTROL, NOINVERT
@@ -300,6 +312,7 @@ BEGIN
     "P",            IDM_FILE_PRINT,                   VIRTKEY, CONTROL, NOINVERT
     "P",            IDM_EDIT_COMPRESS_BLANKS,         VIRTKEY, CONTROL, ALT, NOINVERT
     "P",            CMD_DEFAULTWINPOS,                VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "P",            CMD_FOLDER_SEARCH,                VIRTKEY, SHIFT, ALT, NOINVERT
     //~"P",            IDM_EDIT_COMPRESS_BLANKS          VIRTKEY, ALT, NOINVERT  /// Menu(Appearance)
     "Q",            IDM_EDIT_LINECOMMENT,             VIRTKEY, CONTROL, NOINVERT
     "Q",            IDM_EDIT_ENCLOSESELECTION,        VIRTKEY, ALT, NOINVERT  /// NO Menu

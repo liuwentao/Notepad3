@@ -51,6 +51,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="FolderSearch.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="Dialogs.c">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -520,6 +523,9 @@
     </ClInclude>
     <ClInclude Include="Config\SimpleIni.h">
       <Filter>Source Files\Config</Filter>
+    </ClInclude>
+    <ClInclude Include="FolderSearch.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Dialogs.h">
       <Filter>Header Files</Filter>

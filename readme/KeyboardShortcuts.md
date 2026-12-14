@@ -36,6 +36,7 @@ A complete reference for the shortcuts wired into Notepad3 (`src/Notepad3.rc` ac
 | `Ctrl+P` | Print… | NP2 |
 | `Ctrl+M` | Run MiniPath file browser | NP2 |
 | `Ctrl+Alt+H` | Open recent file (history)… | (orig-NP2: `Alt+H`) |
+| `Alt+Shift+P` | Search subfolders of [configured roots](config/Configuration.md#foldersearchpaths-and-foldersearchdepth3) and open one in Explorer | (N3) |
 | `Alt+F4` | Exit Notepad3 | Standard Windows |
 | `Esc` | Cancel auto-completion popup or active selection. If neither is active, optionally minimise / exit (configurable). | NP2 |
 | `Shift+Esc` | Save current file and exit Notepad3 | NP2 |

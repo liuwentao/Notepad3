@@ -5655,6 +5655,10 @@ static bool _HandleFileCommands(HWND hwnd, UINT umsg, WPARAM wParam, LPARAM lPar
 
     switch (iLoWParam) {
 
+    case CMD_FOLDER_SEARCH:
+        FolderSearchDlg(hwnd);
+        break;
+
     case IDM_FILE_NEW: {
         int  lineNum = -1;
         bool isDir   = false;

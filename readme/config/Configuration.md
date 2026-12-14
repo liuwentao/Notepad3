@@ -124,6 +124,14 @@ Default directory for open/save dialogs when no file is open. Paths can be relat
 
 If neither default is defined, **Open** tries the most recent file's existing directory when **Remember Recent Files** is enabled, then the working directory. This history fallback does not apply to **Save As**. See [file-dialog starting directories](../paths/FilePathHandling.md#file-dialog-starting-directory).
 
+#### `FolderSearchPaths=` and `FolderSearchDepth=3`
+
+Press **Alt+Shift+P** to scan the configured folders. Separate roots with `|`, for example `FolderSearchPaths=D:\Projects|%USERPROFILE%\source`. Relative paths start at the Notepad3 program directory. Each invocation reads the active INI again.
+
+Direct children are level 1. Set a positive depth to limit the scan for every root. Missing or nonpositive values use 3. The list shows each path once, with folders containing a `.git` directory or file first. The scan skips `.git` itself and directory reparse points. A warning symbol indicates an incomplete scan.
+
+Type part of a path to filter the list, then use the arrow keys and **Enter** or double-click to open a folder in Explorer. **Esc** cancels the search.
+
 #### `DefaultExtension=txt`
 
 Default extension for saved files (omit the leading dot).

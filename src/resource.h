@@ -103,6 +103,11 @@
 #define IDACC_REPLCLIPTAG               317
 
 #define IDC_SETCURLEXERTV               402
+#define IDD_FOLDER_SEARCH               20073
+#define IDC_FOLDER_QUERY                20074
+#define IDC_FOLDER_RESULTS              20075
+#define IDC_FOLDER_COUNT                20076
+#define CMD_FOLDER_SEARCH               20072
 
 // ------------------------------------------
 #define ___SCI_CMD__SCEN_KILLFOCUS___   256

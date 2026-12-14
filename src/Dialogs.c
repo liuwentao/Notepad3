@@ -42,6 +42,7 @@
 #include "Resample.h"
 
 #include "Dialogs.h"
+#include "FolderSearch.h"
 
 //=============================================================================
 
@@ -2508,6 +2509,137 @@ static bool _ShellOpenFolderInExplorer(HWND hwnd, const HPATHL hdir)
     WCHAR shellPath[PATHLONG_MAX_CCH];
     LPCWSTR const pszPath = _PathForShell(hdir, shellPath, COUNTOF(shellPath));
     return ((INT_PTR)ShellExecuteW(hwnd, L"explore", pszPath, NULL, NULL, SW_SHOWNORMAL) > 32);
+}
+
+static LRESULT CALLBACK FolderQueryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR data)
+{
+    UNREFERENCED_PARAMETER(data);
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(hwnd, FolderQueryProc, id);
+    }
+    if (msg == WM_KEYDOWN && (wp == VK_UP || wp == VK_DOWN)) {
+        HWND const list = GetDlgItem(GetParent(hwnd), IDC_FOLDER_RESULTS);
+        int const index = ListBox_GetCurSel(list) + (wp == VK_DOWN ? 1 : -1);
+        if (index >= 0 && index < ListBox_GetCount(list)) {
+            ListBox_SetCurSel(list, index);
+        }
+        return 0;
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+static void FilterFolders(HWND hwnd, const FolderScan* scan)
+{
+    WCHAR query[512] = { 0 };
+    GetDlgItemTextW(hwnd, IDC_FOLDER_QUERY, query, COUNTOF(query));
+    HWND const list = GetDlgItem(hwnd, IDC_FOLDER_RESULTS);
+    SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    ListBox_ResetContent(list);
+    size_t const total = FolderScanCount(scan);
+    HDC const dc = GetDC(list);
+    HGDIOBJ const old = SelectObject(dc, (HFONT)SendMessageW(list, WM_GETFONT, 0, 0));
+    LONG width = 0;
+    for (size_t i = 0; i < total; ++i) {
+        LPCWSTR const path = FolderScanPath(scan, i);
+        if (!query[0] || StrStrIW(path, query)) {
+            int const row = ListBox_AddString(list, path);
+            if (row < 0) {
+                break;
+            }
+            ListBox_SetItemData(list, row, i);
+            SIZE size = { 0, 0 };
+            if (GetTextExtentPoint32W(dc, path, (int)wcslen(path), &size) && size.cx > width) {
+                width = size.cx;
+            }
+        }
+    }
+    SelectObject(dc, old);
+    ReleaseDC(list, dc);
+    ListBox_SetHorizontalExtent(list, width + 8);
+    int const count = ListBox_GetCount(list);
+    if (count > 0) {
+        ListBox_SetCurSel(list, 0);
+    }
+    SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    InvalidateRect(list, NULL, TRUE);
+    DialogEnableControl(hwnd, IDOK, count > 0);
+    WCHAR status[128];
+    StringCchPrintfW(status, COUNTOF(status), L"%d / %zu%s", count, total,
+                     FolderScanIncomplete(scan) ? L"   ⚠ [Settings2] FolderSearchPaths" : L"");
+    SetDlgItemTextW(hwnd, IDC_FOLDER_COUNT, status);
+}
+
+static INT_PTR CALLBACK FolderSearchDlgProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    FolderScan* const scan = (FolderScan*)GetWindowLongPtr(hwnd, DWLP_USER);
+    switch (msg) {
+    case WM_INITDIALOG: {
+        SetWindowLongPtr(hwnd, DWLP_USER, lp);
+        HWND const edit = GetDlgItem(hwnd, IDC_FOLDER_QUERY);
+        Edit_LimitText(edit, 511);
+        SetWindowSubclass(edit, FolderQueryProc, 1, 0);
+        SetExplorerTheme(GetDlgItem(hwnd, IDC_FOLDER_RESULTS));
+        SetDlgItemTextW(hwnd, IDC_FOLDER_COUNT, L"…");
+        CenterDlgInParent(hwnd, false);
+        if (!SetTimer(hwnd, 1, 50, NULL)) {
+            EndDialog(hwnd, IDCANCEL);
+        }
+        return TRUE;
+    }
+    case WM_TIMER:
+        if (wp == 1 && FolderScanReady(scan)) {
+            KillTimer(hwnd, 1);
+            FilterFolders(hwnd, scan);
+        }
+        return TRUE;
+
+    case WM_COMMAND:
+        if (LOWORD(wp) == IDC_FOLDER_QUERY && HIWORD(wp) == EN_CHANGE && scan && FolderScanReady(scan)) {
+            KillTimer(hwnd, 1);
+            FilterFolders(hwnd, scan);
+            return TRUE;
+        }
+        if (LOWORD(wp) == IDCANCEL) {
+            EndDialog(hwnd, IDCANCEL);
+            return TRUE;
+        }
+        if (LOWORD(wp) == IDOK || (LOWORD(wp) == IDC_FOLDER_RESULTS && HIWORD(wp) == LBN_DBLCLK)) {
+            HWND const list = GetDlgItem(hwnd, IDC_FOLDER_RESULTS);
+            int const row = ListBox_GetCurSel(list);
+            if (row != LB_ERR) {
+                size_t const index = (size_t)ListBox_GetItemData(list, row);
+                HPATHL dir = Path_Allocate(FolderScanPath(scan, index));
+                if (Path_IsExistingDirectory(dir) && _ShellOpenFolderInExplorer(hwnd, dir)) {
+                    EndDialog(hwnd, IDOK);
+                } else {
+                    InfoBoxLng(MB_ICONWARNING, NULL, IDS_MUI_ERR_LOADFILE, Path_Get(dir));
+                }
+                Path_Release(dir);
+            }
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+void FolderSearchDlg(HWND hwnd)
+{
+    WCHAR paths[PATHLONG_MAX_CCH] = { 0 };
+    IniFileGetString(Paths.IniFile, Constants.Settings2_Section, L"FolderSearchPaths", L"", paths, COUNTOF(paths));
+    if (!paths[0]) {
+        MessageBoxW(hwnd, L"[Settings2]\nFolderSearchPaths=D:\\Projects|%USERPROFILE%\\source\nFolderSearchDepth=3",
+                    L"Notepad3.ini — Alt+Shift+P", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    long const depth = IniFileGetLong(Paths.IniFile, Constants.Settings2_Section, L"FolderSearchDepth", 3);
+    FolderScan* const scan = FolderScanStart(paths, Path_Get(Paths.ModuleDirectory), depth);
+    if (scan) {
+        ThemedDialogBoxParam(Globals.hInstance, MAKEINTRESOURCE(IDD_FOLDER_SEARCH), hwnd, FolderSearchDlgProc, (LPARAM)scan);
+        FolderScanRelease(scan);
+    } else {
+        MessageBeep(MB_ICONWARNING);
+    }
 }
 
 
